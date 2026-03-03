@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Premium Weather App</title>
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Poppins',sans-serif;}
+
+body{
+min-height:100vh;
+display:flex;
+justify-content:center;
+align-items:center;
+overflow:hidden;
+transition:1s ease;
+color:white;
+}
+
+/* Glass Card */
+.container{
+width:380px;
+padding:30px;
+border-radius:25px;
+background:rgba(255,255,255,0.15);
+backdrop-filter:blur(25px);
+box-shadow:0 0 40px rgba(0,0,0,0.3);
+text-align:center;
+position:relative;
+z-index:10;
+}
+
+.search-box{display:flex;gap:5px;margin-bottom:15px;}
+input{flex:1;padding:10px;border:none;border-radius:10px;outline:none;}
+button{padding:10px;border:none;border-radius:10px;cursor:pointer;font-weight:600;}
+.search-btn{background:#111;color:white;}
+.voice-btn{background:#ff9800;color:white;}
+.dark-btn{background:#333;color:white;margin-top:10px;width:100%;}
+
+.temp{font-size:60px;margin:15px 0;}
+.weather-bar{padding:6px 15px;border-radius:20px;background:rgba(255,255,255,0.2);display:inline-block;margin-bottom:10px;}
+
+/* DAY DEFAULT */
+.day{background:linear-gradient(135deg,#87CEEB,#FFD700);}
+.sun{
+position:absolute;top:80px;right:100px;
+width:120px;height:120px;
+background:radial-gradient(circle,#FFD700,#FFA500);
+border-radius:50%;
+box-shadow:0 0 60px #FFD700;
+}
+
+/* NIGHT DEFAULT */
+.night{background:linear-gradient(135deg,#0f2027,#203a43,#2c5364);}
+.moon{
+position:absolute;top:100px;right:100px;
+width:100px;height:100px;
+background:#f1f1f1;border-radius:50%;
+box-shadow:0 0 40px white;
+}
+.star{
+position:absolute;width:3px;height:3px;
+background:white;border-radius:50%;
+animation:blink 2s infinite alternate;
+}
+@keyframes blink{from{opacity:0.3;}to{opacity:1;}}
+
+/* CLOUDS */
+.cloud{
+position:absolute;width:150px;height:60px;
+background:white;border-radius:50px;opacity:0.8;
+animation:moveCloud 60s linear infinite;
+}
+.cloud::before,.cloud::after{
+content:"";position:absolute;background:white;border-radius:50%;
+}
+.cloud::before{width:70px;height:70px;top:-35px;left:20px;}
+.cloud::after{width:90px;height:90px;top:-45px;right:15px;}
+@keyframes moveCloud{
+from{transform:translateX(-200px);}
+to{transform:translateX(120vw);}
+}
+
+/* RAIN */
+.rain-drop{
+position:absolute;width:2px;height:15px;
+background:white;animation:rain 0.6s linear infinite;opacity:0.5;
+}
+@keyframes rain{
+0%{transform:translateY(-100px);}
+100%{transform:translateY(100vh);}
+}
+
+/* SNOW */
+.snowflake{
+position:absolute;font-size:14px;
+animation:snowfall 6s linear infinite;
+}
+@keyframes snowfall{
+0%{transform:translateY(-10px);}
+100%{transform:translateY(100vh);}
+}
+
+/* WIND */
+.wind-line{
+position:absolute;width:120px;height:2px;
+background:white;animation:windmove 1.5s linear infinite;opacity:0.4;
+}
+@keyframes windmove{
+0%{transform:translateX(-150px);}
+100%{transform:translateX(100vw);}
+}
+
+.dark-mode{background:#111 !important;}
+
+</style>
+</head>
+<body>
+
+<div class="container">
+<h2>Premium Weather</h2>
+
+<div class="search-box">
+<input type="text" id="city" placeholder="Search city...">
+<button class="search-btn" onclick="getWeather()">Search</button>
+<button class="voice-btn" onclick="voiceSearch()">🎤</button>
+</div>
+
+<h3 id="location"></h3>
+<div class="temp" id="temperature"></div>
+<div class="weather-bar" id="weatherBar"></div>
+<div id="extra"></div>
+
+<button class="dark-btn" onclick="toggleDark()">Toggle Dark Mode</button>
+</div>
+
+<script>
+const apiKey = "77728a15ed1ea2a9a362c965e84a40e1";
+/* DEFAULT LOCAL DAY/NIGHT BEFORE SEARCH */
+window.onload=function(){
+const hour=new Date().getHours();
+if(hour>=6 && hour<18){
+document.body.classList.add("day");
+let sun=document.createElement("div");
+sun.className="sun";
+document.body.appendChild(sun);
+}else{
+document.body.classList.add("night");
+let moon=document.createElement("div");
+moon.className="moon";
+document.body.appendChild(moon);
+for(let i=0;i<60;i++){
+let star=document.createElement("div");
+star.className="star";
+star.style.left=Math.random()*100+"vw";
+star.style.top=Math.random()*100+"vh";
+document.body.appendChild(star);
+}
+}
+};
+
+/* CLEAR ALL EFFECTS */
+function clearEffects(){
+document.body.className="";
+document.querySelectorAll(".sun,.moon,.star,.cloud,.rain-drop,.snowflake,.wind-line")
+.forEach(e=>e.remove());
+}
+
+/* WEATHER SEARCH */
+async function getWeather(){
+const city=document.getElementById("city").value.trim();
+if(!city){alert("Enter city");return;}
+
+try{
+const res=await fetch(`https://api.openweathermap.org/data/2.5/weather?q=${city}&units=metric&appid=${apiKey}`);
+const data=await res.json();
+if(res.status!==200){alert("City not found");return;}
+
+clearEffects();
+
+/* Determine day/night of searched city */
+const now=data.dt;
+const sunrise=data.sys.sunrise;
+const sunset=data.sys.sunset;
+
+if(now>=sunrise && now<sunset){
+document.body.classList.add("day");
+}else{
+document.body.classList.add("night");
+let moon=document.createElement("div");
+moon.className="moon";
+document.body.appendChild(moon);
+for(let i=0;i<60;i++){
+let star=document.createElement("div");
+star.className="star";
+star.style.left=Math.random()*100+"vw";
+star.style.top=Math.random()*100+"vh";
+document.body.appendChild(star);
+}
+}
+
+/* Weather Effects */
+if(data.weather[0].main.includes("Cloud")){
+for(let i=0;i<3;i++){
+let c=document.createElement("div");
+c.className="cloud";
+c.style.top=Math.random()*40+"vh";
+document.body.appendChild(c);
+}
+}
+
+if(data.weather[0].main.includes("Rain")){
+for(let i=0;i<80;i++){
+let r=document.createElement("div");
+r.className="rain-drop";
+r.style.left=Math.random()*100+"vw";
+document.body.appendChild(r);
+}
+}
+
+if(data.weather[0].main.includes("Snow")){
+for(let i=0;i<50;i++){
+let s=document.createElement("div");
+s.className="snowflake";
+s.innerText="❄";
+s.style.left=Math.random()*100+"vw";
+document.body.appendChild(s);
+}
+}
+
+if(data.wind.speed>8){
+for(let i=0;i<20;i++){
+let w=document.createElement("div");
+w.className="wind-line";
+w.style.top=Math.random()*100+"vh";
+document.body.appendChild(w);
+}
+}
+
+/* Update UI */
+document.getElementById("location").innerText=data.name+", "+data.sys.country;
+document.getElementById("temperature").innerText=Math.round(data.main.temp)+"°C";
+document.getElementById("weatherBar").innerText=data.weather[0].main;
+document.getElementById("extra").innerText=
+"Humidity: "+data.main.humidity+"% | Wind: "+data.wind.speed+" m/s";
+
+}catch{
+alert("Network error");
+}
+}
+
+/* VOICE SEARCH */
+function voiceSearch(){
+const recognition=new(window.SpeechRecognition||window.webkitSpeechRecognition)();
+recognition.lang="en-IN";
+recognition.start();
+recognition.onresult=function(event){
+document.getElementById("city").value=event.results[0][0].transcript;
+getWeather();
+}
+}
+
+function toggleDark(){
+document.body.classList.toggle("dark-mode");
+}
+</script>
+</body>
+</html>
